@@ -52,6 +52,7 @@ const AIComposer = () => {
         tone,
         generateImage,
       });
+      console.log("response", response.data);
       setGenerations([response.data.data, ...generations]);
       setActiveScheduler(response.data.data);
       toast.success("Content generated");
@@ -272,7 +273,7 @@ const AIComposer = () => {
 
               <div className="p-4 rounded-2xl bg-black/30 border border-white/10 space-y-2 max-h-36 overflow-y-auto">
                 <p className="text-xs text-white/40 font-medium">
-                  Selected Prompt:{" "}
+                  Selected Prompt: {""}
                   {activeScheduler.prompt || "AI Content Draft"}
                 </p>
                 <p className="text-white/50 text-sm">
