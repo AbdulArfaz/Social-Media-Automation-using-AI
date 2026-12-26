@@ -73,3 +73,10 @@ The "imagePrompt" should be a highly descriptive prompt for an image generator t
   },
   { connection: redisConnection, concurrency: 3 }
 );
+postWorker.on("ready", () => {
+  console.log("BullMQ Worker is ready!");
+});
+
+postWorker.on("error", (err) => {
+  console.error("Worker error:", err);
+});
