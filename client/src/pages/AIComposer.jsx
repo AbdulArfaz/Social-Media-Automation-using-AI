@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { PLATFORMS } from "../assets/assets";
 import api from "../api/axios.js";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ const AIComposer = () => {
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
   const [scheduling, setScheduling] = useState(false);
+  const pollingRef = useRef(null);
 
   const fetchGenerations = async () => {
     try {
@@ -38,28 +39,70 @@ const AIComposer = () => {
 
   useEffect(() => {
     fetchGenerations();
+
+    return () => {
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+      }
+    };
   }, []);
 
   const handleGenerate = async () => {
-    if (!prompt) {
+    if (!prompt.trim()) {
       toast.error("Please Enter Prompt");
       return;
     }
+
     setLoading(true);
+
     try {
       const response = await api.post("/api/posts/generate", {
         prompt,
         tone,
         generateImage,
       });
-      console.log("response", response.data);
-      setGenerations([response.data.data, ...generations]);
-      setActiveScheduler(response.data.data);
-      toast.success("Content generated");
+
+      const { jobId } = response.data?.data;
+
+      toast.info("Content generation started...");
+
+      pollingRef.current = setInterval(async () => {
+        try {
+          const statusResponse = await api.get(
+            `/api/posts/generate/status/${jobId}`
+          );
+
+          const { state, result, failedReason } = statusResponse.data.data;
+
+          if (state === "completed") {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+
+            setGenerations((prev) => [result, ...prev]);
+            setActiveScheduler(result);
+
+            setLoading(false);
+            toast.success("Content generated successfully!");
+          }
+
+          if (state === "failed") {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+
+            setLoading(false);
+            toast.error(failedReason || "Content generation failed");
+          }
+        } catch (error) {
+          clearInterval(pollingRef.current);
+          pollingRef.current = null;
+
+          setLoading(false);
+          toast.error(error?.response?.data?.message || error.message);
+        }
+      }, 2000);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error.message);
-    } finally {
       setLoading(false);
+      toast.error(error?.response?.data?.message || error.message);
     }
   };
 

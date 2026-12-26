@@ -173,3 +173,33 @@ export const schedulePost = asyncHandler(async (req, res) => {
     .status(201)
     .json(new ApiResponse(201, post, "Post scheduled successfully"));
 });
+
+
+export const getJobStatus = asyncHandler(async (req, res) => {
+  const { jobId } = req.params;
+
+  const job = await postQueue.getJob(jobId);
+
+  if (!job) {
+    throw new ApiError(404, "Job not found");
+  }
+
+  if (job.data.userId !== req.user._id.toString()) {
+    throw new ApiError(403, "You are not authorized to access this job");
+  }
+
+  const state = await job.getState();
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {
+        jobId: job.id,
+        state,
+        result: state === "completed" ? job.returnvalue : null,
+        failedReason: state === "failed" ? job.failedReason : null,
+      },
+      "Job status fetched successfully"
+    )
+  );
+});

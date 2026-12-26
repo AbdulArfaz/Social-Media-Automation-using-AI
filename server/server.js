@@ -1,19 +1,26 @@
 import "dotenv/config";
 import { app } from "./app.js";
 import connectDB from "./db/mongodb.js";
+import { initScheduler } from "./services/scheduler.services.js";
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
-});
+const startServer = async () => {
+  try {
+    await connectDB();
 
-connectDB()
-  .then(() => {
-    app.listen(process.env.PORT || 3000, () => {
-      console.log(`Server is running at port : ${process.env.PORT}`);
+    await import("./workers/post.worker.js")
+
+    initScheduler();
+
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
     });
-  })
-  .catch((err) => {
-    console.log("MONGO db connection failed !!", err);
-  });
+
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
+};
+
+startServer();
